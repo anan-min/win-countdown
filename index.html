@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Win.exe is shutting down for 2026</title>
+<style>
+  :root {
+    --bg: #ffffff; --fg: #09090b; --muted: #71717a;
+    --border: #e4e4e7; --secondary: #f4f4f5; --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh;
+    font-family: "Geist", "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+    background: var(--bg); color: var(--fg);
+    display: flex; align-items: center; justify-content: center; padding: 48px 16px;
+    -webkit-font-smoothing: antialiased;
+  }
+  main { width: 100%; max-width: 560px; text-align: center; }
+  .badge {
+    display: inline-block; border: 1px solid var(--border); border-radius: 999px;
+    padding: 2px 10px; font-size: 12px; font-weight: 500; margin-bottom: 16px;
+  }
+  h1 { font-size: clamp(30px, 6vw, 44px); font-weight: 700; letter-spacing: -0.03em; line-height: 1.1; margin: 0 0 12px; }
+  .sub { color: var(--muted); margin: 0 0 32px; line-height: 1.5; }
+  .clock { display: flex; justify-content: center; gap: 10px; margin-bottom: 28px; }
+  .unit {
+    flex: 1 1 0; min-width: 0; max-width: 120px;
+    border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 16px 4px 12px; box-shadow: 0 1px 2px rgba(0,0,0,.05);
+  }
+  .unit b { display: block; font-size: clamp(32px, 9vw, 48px); font-weight: 600; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+  .unit span { font-size: 12px; color: var(--muted); }
+  .left { font-size: 14px; color: var(--muted); margin: 0 0 10px; }
+  .left strong { color: var(--fg); }
+  .chips { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; margin-bottom: 40px; }
+  .chip {
+    background: var(--secondary); border-radius: 6px; padding: 3px 10px;
+    font-size: 12px; font-weight: 500; max-width: 100%;
+  }
+  .chip.gone { color: var(--muted); text-decoration: line-through; background: transparent; border: 1px dashed var(--border); }
+  .done { display: none; font-size: clamp(24px, 5vw, 32px); font-weight: 700; letter-spacing: -0.02em; margin: 24px 0 40px; }
+  footer { font-size: 12px; color: var(--muted); }
+
+  /* Jumping Wins: raw photos, no frame */
+  #jumpers { position: fixed; inset: 0; z-index: 2; overflow: hidden; pointer-events: none; }
+  .jumper {
+    position: absolute; left: 0; top: 0; pointer-events: auto; cursor: pointer;
+    width: var(--w);
+    transition: transform var(--dur) cubic-bezier(.3,1.5,.5,1);
+  }
+  .jumper img { display: block; width: 100%; height: auto; transform-origin: 50% 100%; }
+  .jumper.hop img { animation: hop var(--dur) ease-out; }
+  @keyframes hop {
+    0%   { transform: scale(1.12, .88); }
+    25%  { transform: scale(.92, 1.1) translateY(-35%) rotate(-8deg); }
+    60%  { transform: translateY(-45%) rotate(7deg); }
+    88%  { transform: scale(1.12, .88); }
+    100% { transform: none; }
+  }
+  .jumper.yeet { transition: transform .7s cubic-bezier(.5,-0.4,.8,.4); }
+  .jumper.yeet img { animation: spin .7s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<div id="jumpers" aria-hidden="true"></div>
+<main>
+  <span class="badge">Out of office · rest of 2026</span>
+  <h1>Win.exe is shutting down for 2026 in</h1>
+  <p class="sub">Last Win-day of the year is Tue 8 Dec. After that it's leave, office closed, outing, more leave. See you in 2027.</p>
+
+  <div id="running">
+    <div class="clock" id="clock">
+      <div class="unit"><b id="d">0</b><span>days</span></div>
+      <div class="unit"><b id="h">00</b><span>hours</span></div>
+      <div class="unit"><b id="m">00</b><span>minutes</span></div>
+      <div class="unit"><b id="s">00</b><span>seconds</span></div>
+    </div>
+    <p class="left">Win-days left: <strong id="count">5</strong></p>
+    <div class="chips" id="chips"></div>
+  </div>
+  <p class="done" id="done">Win has left the building. See you in 2027.</p>
+
+  <footer>Source: Contact List Roadmap snapshot, Fri 27 Nov 2026. Click a Win.</footer>
+</main>
+
+<script>
+  // Countdown to the end of Win's last working day of 2026.
+  const winDays = ["2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-08"];
+  const END_HOUR = 18; // a Win-day ends at 18:00 local time
+  const toDate = (iso, h = 0) => { const [y, m, d] = iso.split("-").map(Number); return new Date(y, m - 1, d, h); };
+  const target = toDate(winDays[winDays.length - 1], END_HOUR);
+  const chips = document.getElementById("chips");
+  const pad = n => String(n).padStart(2, "0");
+
+  function tick() {
+    const now = new Date();
+    chips.innerHTML = "";
+    let left = 0;
+    for (const iso of winDays) {
+      const gone = now >= toDate(iso, END_HOUR);
+      if (!gone) left++;
+      const c = document.createElement("span");
+      c.className = "chip" + (gone ? " gone" : "");
+      c.textContent = toDate(iso).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+      chips.appendChild(c);
+    }
+    document.getElementById("count").textContent = left;
+
+    const ms = target - now;
+    if (ms <= 0) {
+      document.getElementById("running").style.display = "none";
+      document.getElementById("done").style.display = "block";
+      return;
+    }
+    const s = Math.floor(ms / 1000);
+    document.getElementById("d").textContent = Math.floor(s / 86400);
+    document.getElementById("h").textContent = pad(Math.floor(s % 86400 / 3600));
+    document.getElementById("m").textContent = pad(Math.floor(s % 3600 / 60));
+    document.getElementById("s").textContent = pad(s % 60);
+  }
+  tick();
+  setInterval(tick, 1000);
+
+  // Jumping Wins: all burst out of the clock, scatter, then keep hopping. Click one to yeet it.
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const box = document.getElementById("jumpers");
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const ASPECT = 864 / 1215;
+  const N = 11;
+
+  const spawnPoint = () => {
+    const el = document.getElementById("running").style.display === "none"
+      ? document.getElementById("done") : document.getElementById("clock");
+    const r = el.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  };
+
+  for (let i = 1; i <= N; i++) {
+    const j = document.createElement("div");
+    j.className = "jumper";
+    const w = Math.round(innerWidth < 700 ? rand(70, 100) : rand(110, 170));
+    const h = Math.round(w * ASPECT);
+    j.style.setProperty("--w", w + "px");
+    j.innerHTML = `<img src="images/win-${i}.jpg" alt="">`;
+    box.appendChild(j);
+
+    const moveTo = (x, y, scale = 1) => { j.style.transform = `translate(${x}px, ${y}px) scale(${scale})`; };
+    const fromSpawn = () => {
+      const p = spawnPoint();
+      j.style.setProperty("--dur", "0s");
+      moveTo(p.x - w / 2, p.y - h / 2, 0.1);
+      void j.offsetWidth; // commit the start position before animating out
+    };
+
+    let timer;
+    const jump = (dur = rand(.6, 1.1)) => {
+      j.style.setProperty("--dur", dur + "s");
+      j.classList.remove("hop"); void j.offsetWidth; j.classList.add("hop");
+      moveTo(rand(0, innerWidth - w), rand(0, innerHeight - h));
+      timer = setTimeout(() => jump(), dur * 1000 + rand(300, 1600));
+    };
+
+    fromSpawn();
+    if (still) moveTo(rand(0, innerWidth - w), rand(0, innerHeight - h));
+    else timer = setTimeout(() => jump(1.1), 400 + i * 120); // staggered burst
+
+    j.addEventListener("click", () => {
+      if (still || j.classList.contains("yeet")) return;
+      clearTimeout(timer);
+      j.classList.add("yeet");
+      moveTo(rand(-200, innerWidth + 200), -h - 300, 0.3);
+      setTimeout(() => {
+        j.classList.remove("yeet");
+        fromSpawn();            // pops back out of the clock
+        jump(1.1);
+      }, 1400);
+    });
+  }
+</script>
+</body>
+</html>
