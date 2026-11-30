@@ -89,7 +89,7 @@
 <script>
   // Countdown to the end of Win's last working day of 2026.
   const winDays = ["2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-08"];
-  const END_HOUR = 18; // a Win-day ends at 18:00 local time
+  const END_HOUR = 17; // a Win-day ends at 17:00 local time (9 to 5)
   const toDate = (iso, h = 0) => { const [y, m, d] = iso.split("-").map(Number); return new Date(y, m - 1, d, h); };
   const target = toDate(winDays[winDays.length - 1], END_HOUR);
   const chips = document.getElementById("chips");
