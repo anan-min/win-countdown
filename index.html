@@ -91,6 +91,18 @@
     from { opacity: 0; transform: scale(2.6); filter: blur(16px); letter-spacing: .25em; }
     to   { opacity: 1; transform: none; filter: none; }
   }
+
+  /* Rickroll video, shown with the explosion */
+  .rick { width: 100%; max-width: 480px; margin: 0 auto 16px; }
+  .rick:not(.show) { position: absolute; left: -9999px; } /* loaded early, off-screen until the boom */
+  .rick.show { animation: rise .8s .3s cubic-bezier(.2,.8,.2,1) both; }
+  .rick .frame { aspect-ratio: 16 / 9; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--border); box-shadow: 0 10px 30px rgba(0,0,0,.12); }
+  .rick iframe { width: 100%; height: 100%; display: block; }
+  .rick button {
+    margin-top: 12px; background: #18181b; color: #fafafa; border: 0; border-radius: 8px;
+    padding: 8px 14px; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer;
+  }
+  @keyframes rise { from { opacity: 0; transform: translateY(24px) scale(.96); } to { opacity: 1; transform: none; } }
 </style>
 </head>
 <body>
@@ -113,6 +125,10 @@
     <div class="chips" id="chips"></div>
   </div>
   <p class="done" id="done">You've been rickrolled. Win is gone until 2027.</p>
+  <div class="rick" id="rick">
+    <div class="frame"><div id="rick-player"></div></div>
+    <button id="rick-sound" hidden>Tap for sound</button>
+  </div>
 
   <footer>Click a Win.</footer>
 </main>
@@ -235,9 +251,43 @@
     })();
   }
 
+  // Rickroll: load the YouTube player early so it's ready the moment the clock hits zero.
+  // Browsers only allow sound if the viewer has clicked the page (e.g. a Win) first;
+  // otherwise it plays muted and shows a "Tap for sound" button.
+  const rick = document.getElementById("rick");
+  const soundBtn = document.getElementById("rick-sound");
+  let player, playerReady = false, wantRick = false;
+  window.onYouTubeIframeAPIReady = () => {
+    player = new YT.Player("rick-player", {
+      videoId: "dQw4w9WgXcQ",
+      playerVars: { playsinline: 1, rel: 0 },
+      events: { onReady: () => { playerReady = true; if (wantRick) startRick(); } },
+    });
+  };
+  const yt = document.createElement("script");
+  yt.src = "https://www.youtube.com/iframe_api";
+  document.head.appendChild(yt);
+
+  function startRick() {
+    wantRick = true;
+    if (!playerReady) return; // onReady will call us again
+    player.unMute();
+    player.playVideo();
+    setTimeout(() => {
+      const st = player.getPlayerState(); // still unstarted, paused or cued = sound was blocked
+      if (st === -1 || st === YT.PlayerState.PAUSED || st === YT.PlayerState.CUED) {
+        player.mute();
+        player.playVideo();
+        soundBtn.hidden = false;
+      }
+    }, 1200);
+  }
+  soundBtn.addEventListener("click", () => { player.unMute(); player.playVideo(); soundBtn.hidden = true; });
+
   function boom() {
+    startRick();
     const intro = document.getElementById("intro");
-    if (still) { intro.style.display = running.style.display = "none"; done.classList.add("reveal"); return; }
+    if (still) { intro.style.display = running.style.display = "none"; done.classList.add("reveal"); rick.classList.add("show"); return; }
     const { x: cx, y: cy } = spawnPoint();
 
     const flash = document.createElement("div");
@@ -266,6 +316,7 @@
     setTimeout(() => {
       intro.style.display = running.style.display = "none";
       done.classList.add("reveal");
+      rick.classList.add("show");
     }, 700);
   }
 
