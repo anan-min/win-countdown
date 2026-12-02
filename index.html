@@ -62,14 +62,45 @@
   .jumper.yeet { transition: transform .7s cubic-bezier(.5,-0.4,.8,.4); }
   .jumper.yeet img { animation: spin .7s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Explosion when the countdown hits zero */
+  .flash {
+    position: fixed; inset: 0; z-index: 4; pointer-events: none;
+    background: radial-gradient(circle at var(--x) var(--y), #fff 0, #fff6c2 10%, #ffb020 28%, rgba(255,80,0,.55) 50%, rgba(255,60,0,0) 75%);
+    animation: flash 1.3s ease-out forwards;
+  }
+  @keyframes flash { 0% { opacity: 0; } 5% { opacity: 1; } 100% { opacity: 0; } }
+  .ring {
+    position: fixed; z-index: 4; pointer-events: none;
+    width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 50%;
+    border: 8px solid #ff8c1a; animation: ring 1.1s cubic-bezier(.1,.7,.3,1) forwards;
+  }
+  @keyframes ring { from { transform: scale(0); opacity: 1; } to { transform: scale(45); opacity: 0; border-width: 1px; } }
+  #fx { position: fixed; inset: 0; z-index: 3; pointer-events: none; }
+  .shake { animation: shake .8s cubic-bezier(.36,.07,.19,.97); }
+  @keyframes shake {
+    10%, 90% { transform: translate(-2px, 1px); }
+    20%, 80% { transform: translate(6px, -4px); }
+    30%, 50%, 70% { transform: translate(-14px, 9px) rotate(-1deg); }
+    40%, 60% { transform: translate(14px, -9px) rotate(1deg); }
+  }
+  .jumper.blasted { transition: transform 1.5s cubic-bezier(.05,.85,.3,1); }
+  .jumper.blasted img { animation: spin .5s linear infinite; }
+  .done.reveal { display: block; animation: reveal 1.6s cubic-bezier(.2,.8,.2,1) both; }
+  @keyframes reveal {
+    from { opacity: 0; transform: scale(2.6); filter: blur(16px); letter-spacing: .25em; }
+    to   { opacity: 1; transform: none; filter: none; }
+  }
 </style>
 </head>
 <body>
 <div id="jumpers" aria-hidden="true"></div>
 <main>
+  <div id="intro">
   <span class="badge">Rickrolled · rest of 2026</span>
   <h1>Win rickrolls out of 2026 in</h1>
   <p class="sub">Last Win-day of the year is Tue 8 Dec. After that, he's rickrolled us for the rest of the year. See you in 2027.</p>
+  </div>
 
   <div id="running">
     <div class="clock" id="clock">
@@ -88,52 +119,28 @@
 
 <script>
   // Countdown to the end of Win's last working day of 2026.
+  // Add ?boom to the URL to preview the explosion 6 seconds after load.
   const winDays = ["2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-08"];
   const END_HOUR = 17; // a Win-day ends at 17:00 local time (9 to 5)
   const toDate = (iso, h = 0) => { const [y, m, d] = iso.split("-").map(Number); return new Date(y, m - 1, d, h); };
-  const target = toDate(winDays[winDays.length - 1], END_HOUR);
+  const DEMO = new URLSearchParams(location.search).has("boom");
+  const target = DEMO ? new Date(Date.now() + 6000) : toDate(winDays[winDays.length - 1], END_HOUR);
   const chips = document.getElementById("chips");
+  const running = document.getElementById("running");
+  const done = document.getElementById("done");
+  const main = document.querySelector("main");
   const pad = n => String(n).padStart(2, "0");
-
-  function tick() {
-    const now = new Date();
-    chips.innerHTML = "";
-    let left = 0;
-    for (const iso of winDays) {
-      const gone = now >= toDate(iso, END_HOUR);
-      if (!gone) left++;
-      const c = document.createElement("span");
-      c.className = "chip" + (gone ? " gone" : "");
-      c.textContent = toDate(iso).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
-      chips.appendChild(c);
-    }
-    document.getElementById("count").textContent = left;
-
-    const ms = target - now;
-    if (ms <= 0) {
-      document.getElementById("running").style.display = "none";
-      document.getElementById("done").style.display = "block";
-      return;
-    }
-    const s = Math.floor(ms / 1000);
-    document.getElementById("d").textContent = Math.floor(s / 86400);
-    document.getElementById("h").textContent = pad(Math.floor(s % 86400 / 3600));
-    document.getElementById("m").textContent = pad(Math.floor(s % 3600 / 60));
-    document.getElementById("s").textContent = pad(s % 60);
-  }
-  tick();
-  setInterval(tick, 1000);
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   // Jumping Wins: all burst out of the clock, scatter, then keep hopping. Click one to yeet it.
-  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const box = document.getElementById("jumpers");
-  const rand = (a, b) => a + Math.random() * (b - a);
   const ASPECT = 864 / 1215;
   const N = 11;
+  const wins = [];
 
   const spawnPoint = () => {
-    const el = document.getElementById("running").style.display === "none"
-      ? document.getElementById("done") : document.getElementById("clock");
+    const el = running.style.display === "none" ? done : document.getElementById("clock");
     const r = el.getBoundingClientRect();
     return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
   };
@@ -147,15 +154,14 @@
     j.innerHTML = `<img src="images/win-${i}.jpg" alt="">`;
     box.appendChild(j);
 
-    const moveTo = (x, y, scale = 1) => { j.style.transform = `translate(${x}px, ${y}px) scale(${scale})`; };
+    let x = 0, y = 0, timer;
+    const moveTo = (nx, ny, scale = 1) => { x = nx; y = ny; j.style.transform = `translate(${x}px, ${y}px) scale(${scale})`; };
     const fromSpawn = () => {
       const p = spawnPoint();
       j.style.setProperty("--dur", "0s");
       moveTo(p.x - w / 2, p.y - h / 2, 0.1);
       void j.offsetWidth; // commit the start position before animating out
     };
-
-    let timer;
     const jump = (dur = rand(.6, 1.1)) => {
       j.style.setProperty("--dur", dur + "s");
       j.classList.remove("hop"); void j.offsetWidth; j.classList.add("hop");
@@ -168,17 +174,136 @@
     else timer = setTimeout(() => jump(1.1), 400 + i * 120); // staggered burst
 
     j.addEventListener("click", () => {
-      if (still || j.classList.contains("yeet")) return;
+      if (still || j.classList.contains("yeet") || j.classList.contains("blasted")) return;
       clearTimeout(timer);
       j.classList.add("yeet");
       moveTo(rand(-200, innerWidth + 200), -h - 300, 0.3);
-      setTimeout(() => {
-        j.classList.remove("yeet");
-        fromSpawn();            // pops back out of the clock
-        jump(1.1);
-      }, 1400);
+      setTimeout(() => { j.classList.remove("yeet"); fromSpawn(); jump(1.1); }, 1400);
+    });
+
+    wins.push({
+      // Fling this Win straight away from the blast centre, then bring it back out of the message.
+      blast(cx, cy) {
+        clearTimeout(timer);
+        j.classList.remove("yeet", "hop");
+        j.classList.add("blasted");
+        const a = Math.atan2(y + h / 2 - cy, x + w / 2 - cx) + rand(-.3, .3);
+        const dist = Math.max(innerWidth, innerHeight) * rand(1, 1.4);
+        moveTo(cx + Math.cos(a) * dist - w / 2, cy + Math.sin(a) * dist - h / 2, rand(1.3, 2));
+        timer = setTimeout(() => { j.classList.remove("blasted"); fromSpawn(); jump(1.1); }, 2600 + rand(0, 1200));
+      },
     });
   }
+
+  // Sparks and smoke on a canvas, about 2.5 seconds.
+  function debris(cx, cy) {
+    const c = document.createElement("canvas");
+    c.id = "fx";
+    const dpr = devicePixelRatio || 1;
+    c.width = innerWidth * dpr; c.height = innerHeight * dpr;
+    c.style.width = innerWidth + "px"; c.style.height = innerHeight + "px";
+    document.body.appendChild(c);
+    const ctx = c.getContext("2d");
+    ctx.scale(dpr, dpr);
+    const colors = ["#fff6c2", "#ffd23f", "#ff9f1c", "#ff5400", "#d62d00"];
+    const parts = [];
+    for (let i = 0; i < 30; i++) { // smoke first so sparks draw on top
+      const a = rand(0, Math.PI * 2), sp = rand(2, 6);
+      parts.push({ smoke: true, x: cx, y: cy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: rand(14, 30), life: rand(50, 90), age: 0 });
+    }
+    for (let i = 0; i < 220; i++) {
+      const a = rand(0, Math.PI * 2), sp = rand(3, 20);
+      parts.push({ x: cx, y: cy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - rand(0, 5), r: rand(1.5, 4.5), life: rand(45, 120), age: 0, color: colors[i % colors.length] });
+    }
+    (function draw() {
+      ctx.clearRect(0, 0, innerWidth, innerHeight);
+      let alive = 0;
+      for (const p of parts) {
+        if (++p.age > p.life) continue;
+        alive++;
+        p.vx *= p.smoke ? .96 : .975;
+        p.vy = p.vy * (p.smoke ? .96 : .975) + (p.smoke ? -.04 : .22);
+        p.x += p.vx; p.y += p.vy;
+        const t = 1 - p.age / p.life;
+        ctx.globalAlpha = p.smoke ? .16 * t : t;
+        ctx.fillStyle = p.smoke ? "#a1a1aa" : p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.smoke ? p.r * (1 + p.age / 35) : p.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      if (alive) requestAnimationFrame(draw); else c.remove();
+    })();
+  }
+
+  function boom() {
+    const intro = document.getElementById("intro");
+    if (still) { intro.style.display = running.style.display = "none"; done.classList.add("reveal"); return; }
+    const { x: cx, y: cy } = spawnPoint();
+
+    const flash = document.createElement("div");
+    flash.className = "flash";
+    flash.style.setProperty("--x", cx + "px");
+    flash.style.setProperty("--y", cy + "px");
+    document.body.appendChild(flash);
+    const rings = [0, 180, 360].map(delay => {
+      const r = document.createElement("div");
+      r.className = "ring";
+      r.style.left = cx + "px"; r.style.top = cy + "px";
+      r.style.animationDelay = delay + "ms";
+      document.body.appendChild(r);
+      return r;
+    });
+    setTimeout(() => { flash.remove(); rings.forEach(r => r.remove()); }, 1800);
+
+    for (const el of [main, box]) {
+      el.classList.add("shake");
+      setTimeout(() => el.classList.remove("shake"), 800);
+    }
+    debris(cx, cy);
+    wins.forEach(w => w.blast(cx, cy));
+
+    intro.style.visibility = running.style.visibility = "hidden"; // the clock is gone; keep its space until the message lands
+    setTimeout(() => {
+      intro.style.display = running.style.display = "none";
+      done.classList.add("reveal");
+    }, 700);
+  }
+
+  let ended = false, firstTick = true, iv;
+  function tick() {
+    const now = new Date();
+    chips.innerHTML = "";
+    let left = 0;
+    for (const iso of winDays) {
+      const gone = DEMO ? false : now >= toDate(iso, END_HOUR);
+      if (!gone) left++;
+      const c = document.createElement("span");
+      c.className = "chip" + (gone ? " gone" : "");
+      c.textContent = toDate(iso).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+      chips.appendChild(c);
+    }
+    document.getElementById("count").textContent = left;
+
+    const ms = target - now;
+    if (ms <= 0) {
+      if (!ended) {
+        ended = true;
+        clearInterval(iv);
+        // Opened after the end: let the Wins burst out first, then blow up.
+        setTimeout(boom, firstTick ? 1600 : 0);
+      }
+      firstTick = false;
+      return;
+    }
+    firstTick = false;
+    const s = Math.floor(ms / 1000);
+    document.getElementById("d").textContent = Math.floor(s / 86400);
+    document.getElementById("h").textContent = pad(Math.floor(s % 86400 / 3600));
+    document.getElementById("m").textContent = pad(Math.floor(s % 3600 / 60));
+    document.getElementById("s").textContent = pad(s % 60);
+  }
+  tick();
+  iv = setInterval(tick, 250);
 </script>
 </body>
 </html>
